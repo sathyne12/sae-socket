@@ -28,7 +28,6 @@
 
 static const int longueurs_bateaux[NB_BATEAUX] = {5, 4, 3, 3, 2};
 
-/* Envoie intégralement une chaîne, même si send() n'envoie qu'une partie. */
 static int envoyer_ligne(socket_t sock, const char *message) {
     size_t longueur = strlen(message);
     size_t envoyes = 0;
@@ -40,7 +39,6 @@ static int envoyer_ligne(socket_t sock, const char *message) {
     return 0;
 }
 
-/* Reçoit une ligne TCP jusqu'au caractère '\n'. */
 static int recevoir_ligne(socket_t sock, char *buffer, size_t taille) {
     size_t i = 0;
     while (i + 1 < taille) {
@@ -54,14 +52,12 @@ static int recevoir_ligne(socket_t sock, char *buffer, size_t taille) {
     return 0;
 }
 
-/* Initialise une grille avec des cases d'eau ('.'). */
 static void initialiser_grille(char grille[TAILLE][TAILLE]) {
     for (int i = 0; i < TAILLE; i++)
         for (int j = 0; j < TAILLE; j++)
             grille[i][j] = '.';
 }
 
-/* Vérifie qu'un bateau peut être placé à cet endroit. */
 static int placement_possible(char grille[TAILLE][TAILLE], int ligne,
                               int colonne, int longueur, int horizontal) {
     for (int k = 0; k < longueur; k++) {
@@ -72,7 +68,6 @@ static int placement_possible(char grille[TAILLE][TAILLE], int ligne,
     return 1;
 }
 
-/* Place aléatoirement les cinq bateaux sur la grille du joueur. */
 static void placer_bateaux_aleatoirement(char grille[TAILLE][TAILLE]) {
     for (int b = 0; b < NB_BATEAUX; b++) {
         int longueur = longueurs_bateaux[b];
@@ -93,7 +88,6 @@ static void placer_bateaux_aleatoirement(char grille[TAILLE][TAILLE]) {
     }
 }
 
-/* Affiche une grille avec ses coordonnées. */
 static void afficher_grille(const char *titre, char grille[TAILLE][TAILLE]) {
     printf("\n=== %s ===\n", titre);
     printf("    1 2 3 4 5 6 7 8 9 10\n");
@@ -111,7 +105,6 @@ static void afficher_deux_grilles(char bateaux[TAILLE][TAILLE],
     afficher_grille("MA GRILLE DE TIRS (X = touche, o = manque)", tirs);
 }
 
-/* Transforme une saisie comme E4 en indices de tableau. */
 static int parser_case(const char *saisie, int *ligne, int *colonne) {
     if (!saisie || !saisie[0]) return -1;
     char l = (char)toupper((unsigned char)saisie[0]);
@@ -124,7 +117,6 @@ static int parser_case(const char *saisie, int *ligne, int *colonne) {
     return 0;
 }
 
-/* Applique un tir reçu sur la grille de bateaux. Retourne HIT ou MISS. */
 static const char *appliquer_tir(char grille[TAILLE][TAILLE], int ligne, int colonne) {
     if (grille[ligne][colonne] == 'B') {
         grille[ligne][colonne] = 'X';
@@ -134,7 +126,7 @@ static const char *appliquer_tir(char grille[TAILLE][TAILLE], int ligne, int col
     return "MISS";
 }
 
-/* Vérifie si tous les bateaux du joueur ont été touchés. */
+
 static int flotte_detruite(char grille[TAILLE][TAILLE]) {
     for (int i = 0; i < TAILLE; i++)
         for (int j = 0; j < TAILLE; j++)
@@ -215,7 +207,6 @@ int main(int argc, char *argv[]) {
     printf("\nLa partie commence. Vous êtes le joueur 1.\n");
     afficher_deux_grilles(grille_bateaux, grille_tirs);
 
-    /* Résultat du dernier tir du serveur, transmis avec le prochain tir client. */
     char resultat_dernier_tir_serveur[8] = "NONE";
 
     while (1) {
@@ -266,7 +257,6 @@ int main(int argc, char *argv[]) {
             break;
         }
 
-        /* Le serveur nous communique le résultat de notre tir. */
         if (strcmp(resultat_tir_client, "HIT") == 0) {
             grille_tirs[ligne][colonne] = 'X';
             printf("Votre tir en %s touche un bateau adverse !\n", case_tiree);
@@ -278,7 +268,6 @@ int main(int argc, char *argv[]) {
             break;
         }
 
-        /* On applique ensuite le tir du serveur sur notre propre grille. */
         int ligne_serveur, colonne_serveur;
         if (parser_case(case_serveur, &ligne_serveur, &colonne_serveur) != 0) {
             printf("Case envoyée par le serveur invalide : %s\n", case_serveur);
@@ -290,7 +279,6 @@ int main(int argc, char *argv[]) {
                strcmp(resultat, "HIT") == 0 ? "TOUCHÉ" : "MANQUÉ");
         afficher_deux_grilles(grille_bateaux, grille_tirs);
 
-        /* Si tous nos bateaux sont détruits, le serveur gagne. */
         if (flotte_detruite(grille_bateaux)) {
             printf("Tous vos bateaux ont été détruits : le joueur 2 gagne.\n");
             if (envoyer_ligne(sock, "2wins\n") != 0)

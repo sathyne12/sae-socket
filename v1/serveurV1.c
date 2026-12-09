@@ -134,7 +134,6 @@ static int flotte_detruite(char grille[TAILLE][TAILLE]) {
     return 1;
 }
 
-/* Choisit une case qui n'a pas encore été visée par le serveur. */
 static int choisir_tir(char grille_tirs[TAILLE][TAILLE], int *ligne, int *colonne) {
     int disponibles = 0;
     for (int i = 0; i < TAILLE; i++)
@@ -206,7 +205,6 @@ int main(void) {
 
     printf("[Serveur V1] En écoute sur le port %d...\n", PORT);
 
-    /* Le serveur reste en attente de nouveaux clients après chaque partie. */
     while (1) {
         struct sockaddr_in adresse_client;
         socket_len_t longueur_adresse = (socket_len_t)sizeof(adresse_client);
@@ -250,7 +248,6 @@ int main(void) {
                 break;
             }
 
-            /* Chaque tir client contient le résultat du précédent tir serveur. */
             char case_client[8], resultat_serveur[8];
             if (sscanf(message, "SHOT|%7[^|]|%7s", case_client, resultat_serveur) != 2) {
                 printf("[Serveur V1] Message client invalide : %s\n", message);
@@ -290,7 +287,6 @@ int main(void) {
                    strcmp(resultat_tir_client, "HIT") == 0 ? "TOUCHÉ" : "MANQUÉ");
             afficher_deux_grilles(grille_bateaux, grille_tirs);
 
-            /* Le joueur 1 a détruit toute la flotte du serveur. */
             if (flotte_detruite(grille_bateaux)) {
                 printf("[Serveur V1] Le joueur 1 gagne.\n");
                 envoyer_ligne(socket_client, "1wins\n");
@@ -298,7 +294,6 @@ int main(void) {
                 break;
             }
 
-            /* Le serveur choisit une case non encore jouée chez le client. */
             int ligne_serveur, colonne_serveur;
             if (choisir_tir(grille_tirs, &ligne_serveur, &colonne_serveur) != 0) {
                 printf("[Serveur V1] Toutes les cases ont déjà été jouées.\n");
@@ -308,7 +303,6 @@ int main(void) {
             snprintf(case_serveur, sizeof(case_serveur), "%c%d",
                      'A' + ligne_serveur, colonne_serveur + 1);
 
-            /* Le résultat du tir client et le tir serveur sont envoyés ensemble. */
             char reponse[BUF_SIZE];
             snprintf(reponse, sizeof(reponse), "CONTINUE|%s|%s\n",
                      case_serveur, resultat_tir_client);

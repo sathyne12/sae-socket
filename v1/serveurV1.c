@@ -3,6 +3,7 @@
 #include <string.h>
 #include <time.h>
 
+// sous windows
 #ifdef _WIN32
     #define WIN32_LEAN_AND_MEAN
     #include <winsock2.h>
@@ -10,6 +11,7 @@
     typedef SOCKET socket_t;
     typedef int socket_len_t;
     #define CLOSE_SOCKET(s) closesocket(s)
+// sous linux
 #else
     #include <unistd.h>
     #include <arpa/inet.h>
@@ -26,8 +28,10 @@
 #define TAILLE 10
 #define NB_BATEAUX 5
 
+// longueurs des 5 bateaux de bases
 static const int longueurs_bateaux[NB_BATEAUX] = {5, 4, 3, 3, 2};
 
+// envoie tout le message sur le socket
 static int envoyer_ligne(socket_t sock, const char *message) {
     size_t longueur = strlen(message);
     size_t envoyes = 0;
@@ -41,6 +45,7 @@ static int envoyer_ligne(socket_t sock, const char *message) {
     return 0;
 }
 
+// lit un message caractère par caractère jusqu'à un retour à la ligne
 static int recevoir_ligne(socket_t sock, char *buffer, size_t taille) {
     size_t i = 0;
     while (i + 1 < taille) {
@@ -60,6 +65,7 @@ static int recevoir_ligne(socket_t sock, char *buffer, size_t taille) {
     return 0;
 }
 
+// remplit la grille avec des points pour représenter l'eau
 static void initialiser_grille(char grille[TAILLE][TAILLE]) {
     int i, j;
     for (i = 0; i < TAILLE; i++) {
@@ -69,6 +75,7 @@ static void initialiser_grille(char grille[TAILLE][TAILLE]) {
     }
 }
 
+// vérifie que le bateau soit à un emplacement possible
 static int placement_possible(char grille[TAILLE][TAILLE], int ligne,
                               int colonne, int longueur, int horizontal) {
     int k;
@@ -82,6 +89,7 @@ static int placement_possible(char grille[TAILLE][TAILLE], int ligne,
     return 1;
 }
 
+// place les 5 bateaux aléatoirement sur la grille
 static void placer_bateaux_aleatoirement(char grille[TAILLE][TAILLE]) {
     int b, k;
     for (b = 0; b < NB_BATEAUX; b++) {
@@ -103,6 +111,7 @@ static void placer_bateaux_aleatoirement(char grille[TAILLE][TAILLE]) {
     }
 }
 
+// affiche une grille avec les lettres et chiffres
 static void afficher_grille(const char *titre, char grille[TAILLE][TAILLE]) {
     int i, j;
     printf("\n=== %s ===\n", titre);
@@ -117,12 +126,14 @@ static void afficher_grille(const char *titre, char grille[TAILLE][TAILLE]) {
     printf("==============================\n");
 }
 
+// affiche la grille des bateaux puis la grille des tirs
 static void afficher_deux_grilles(char bateaux[TAILLE][TAILLE],
                                   char tirs[TAILLE][TAILLE]) {
     afficher_grille("MA GRILLE DE BATEAUX (B = bateau, X = touche, o = manque)", bateaux);
     afficher_grille("MA GRILLE DE TIRS (X = touche, o = manque)", tirs);
 }
 
+// convertit la saisie en indices de tableau
 static int parser_case(const char *saisie, int *ligne, int *colonne) {
     if (!saisie || !saisie[0]) {
         return -1;
@@ -144,6 +155,7 @@ static int parser_case(const char *saisie, int *ligne, int *colonne) {
     return 0;
 }
 
+// met à jour la grille de bateaux après un tir adverse et renvoie "HIT" ou "MISS"
 static const char *appliquer_tir(char grille[TAILLE][TAILLE], int ligne, int colonne) {
     if (grille[ligne][colonne] == 'B') {
         grille[ligne][colonne] = 'X';
@@ -155,6 +167,7 @@ static const char *appliquer_tir(char grille[TAILLE][TAILLE], int ligne, int col
     return "MISS";
 }
 
+// renvoie 1 si tous les bateaux sont coulés, 0 sinon
 static int flotte_detruite(char grille[TAILLE][TAILLE]) {
     int i, j;
     for (i = 0; i < TAILLE; i++) {
@@ -167,6 +180,7 @@ static int flotte_detruite(char grille[TAILLE][TAILLE]) {
     return 1;
 }
 
+// choisit aléatoirement une case pas encore visée dans la grille des tirs
 static int choisir_tir(char grille_tirs[TAILLE][TAILLE], int *ligne, int *colonne) {
     int disponibles = 0;
     int i, j;
@@ -198,6 +212,7 @@ static int choisir_tir(char grille_tirs[TAILLE][TAILLE], int *ligne, int *colonn
 }
 
 int main(void) {
+// initialise winsock
 #ifdef _WIN32
     WSADATA wsa;
     if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
@@ -206,8 +221,10 @@ int main(void) {
     }
 #endif
 
+    // initialise le générateur de nombres aléatoires
     srand((unsigned int)time(NULL));
 
+    // créé le socket d'écoute du serveur (TCP)
     socket_t socket_serveur = socket(AF_INET, SOCK_STREAM, 0);
     if (socket_serveur == INVALID_SOCKET) {
         perror("socket");
@@ -217,16 +234,19 @@ int main(void) {
         return EXIT_FAILURE;
     }
 
+    // permet de réutiliser le port immédiatement après la fermeture du serveur
     int option = 1;
     setsockopt(socket_serveur, SOL_SOCKET, SO_REUSEADDR,
                (const char *)&option, (int)sizeof(option));
 
+    // configure l'adresse locale et le port d'écoute
     struct sockaddr_in adresse;
     memset(&adresse, 0, sizeof(adresse));
     adresse.sin_family = AF_INET;
     adresse.sin_addr.s_addr = htonl(INADDR_ANY);
     adresse.sin_port = htons(PORT);
 
+    // associe le socket à l'adresse et au port configurés
     if (bind(socket_serveur, (struct sockaddr *)&adresse, sizeof(adresse)) == SOCKET_ERROR) {
         perror("bind");
         CLOSE_SOCKET(socket_serveur);
@@ -236,6 +256,7 @@ int main(void) {
         return EXIT_FAILURE;
     }
 
+    // met le socket en mode écoute avec une file d'attente avec 5 connexions maximales
     if (listen(socket_serveur, 5) == SOCKET_ERROR) {
         perror("listen");
         CLOSE_SOCKET(socket_serveur);
@@ -247,6 +268,7 @@ int main(void) {
 
     printf("[Serveur V1] En écoute sur le port %d...\n", PORT);
 
+    // boucle principale du serveur qui attend les clients en continu
     while (1) {
         struct sockaddr_in adresse_client;
         socket_len_t longueur_adresse = (socket_len_t)sizeof(adresse_client);
@@ -259,6 +281,7 @@ int main(void) {
         }
         printf("\n[Serveur V1] Client connecté : nouvelle partie.\n");
 
+        // initialise les 2 grilles et place les bateaux du serveur aléatoirement
         char grille_bateaux[TAILLE][TAILLE];
         char grille_tirs[TAILLE][TAILLE];
         initialiser_grille(grille_bateaux);
@@ -266,6 +289,7 @@ int main(void) {
         placer_bateaux_aleatoirement(grille_bateaux);
         afficher_deux_grilles(grille_bateaux, grille_tirs);
 
+        // envoie le signal "start" au client pour lancer la partie
         if (envoyer_ligne(socket_client, "start\n") != 0) {
             printf("Impossible d'envoyer start.\n");
             CLOSE_SOCKET(socket_client);
@@ -278,18 +302,22 @@ int main(void) {
         int derniere_ligne_serveur = -1;
         int derniere_colonne_serveur = -1;
 
+        // boucle de jeu avec le client connecté
         while (!partie_terminee) {
+            // reçoit le message du client et vérifie s'il est toujours connecté
             if (recevoir_ligne(socket_client, message, sizeof(message)) != 0) {
                 printf("[Serveur V1] Client déconnecté.\n");
                 break;
             }
 
+            // vérifie si le client annonce la victoire du joueur 2
             if (strcmp(message, "2wins") == 0) {
                 printf("[Serveur V1] Le joueur 2 gagne : tous les bateaux du client sont détruits.\n");
                 partie_terminee = 1;
                 break;
             }
 
+            // découpe le message
             char case_client[8];
             char resultat_serveur[8];
             if (sscanf(message, "continue %7s %7s", case_client, resultat_serveur) != 2) {
@@ -297,6 +325,7 @@ int main(void) {
                 break;
             }
 
+            // met à jour la grille des tirs du serveur avec le retour du client
             if (tir_serveur_en_attente) {
                 if (strcmp(resultat_serveur, "HIT") == 0) {
                     grille_tirs[derniere_ligne_serveur][derniere_colonne_serveur] = 'X';
@@ -312,6 +341,7 @@ int main(void) {
                 break;
             }
 
+            // vérifie la validité de la case jouée par le client
             int ligne_client, colonne_client;
             if (parser_case(case_client, &ligne_client, &colonne_client) != 0) {
                 printf("[Serveur V1] Case client invalide : %s\n", case_client);
@@ -323,6 +353,7 @@ int main(void) {
                 break;
             }
 
+            // applique le tir du client sur la grille des bateaux et affiche les 2 grilles
             const char *resultat_tir_client = appliquer_tir(grille_bateaux,
                                                              ligne_client,
                                                              colonne_client);
@@ -330,6 +361,7 @@ int main(void) {
                    strcmp(resultat_tir_client, "HIT") == 0 ? "TOUCHÉ" : "MANQUÉ");
             afficher_deux_grilles(grille_bateaux, grille_tirs);
 
+            // vérifie si tous les bateaux du serveur sont coulés
             if (flotte_detruite(grille_bateaux)) {
                 printf("[Serveur V1] Le joueur 1 gagne.\n");
                 envoyer_ligne(socket_client, "1wins\n");
@@ -337,6 +369,7 @@ int main(void) {
                 break;
             }
 
+            // tire une case aléatoirement pour le tour du serveur
             int ligne_serveur, colonne_serveur;
             if (choisir_tir(grille_tirs, &ligne_serveur, &colonne_serveur) != 0) {
                 printf("[Serveur V1] Toutes les cases ont déjà été jouées.\n");
@@ -346,6 +379,7 @@ int main(void) {
             snprintf(case_serveur, sizeof(case_serveur), "%c%d",
                      'A' + ligne_serveur, colonne_serveur + 1);
 
+            // envoie la case du serveur et le résultat du tir du client
             char reponse[BUF_SIZE];
             snprintf(reponse, sizeof(reponse), "continue %s %s\n",
                      case_serveur, resultat_tir_client);
@@ -360,6 +394,7 @@ int main(void) {
             printf("[Serveur V1] Tir envoyé au client : %s.\n", case_serveur);
         }
 
+        // ferme le socket serveur
         CLOSE_SOCKET(socket_client);
         printf("[Serveur V1] Connexion client fermée. En attente d'un autre client...\n");
     }

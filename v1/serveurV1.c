@@ -33,7 +33,9 @@ static int envoyer_ligne(socket_t sock, const char *message) {
     size_t envoyes = 0;
     while (envoyes < longueur) {
         int n = send(sock, message + envoyes, (int)(longueur - envoyes), 0);
-        if (n <= 0) return -1;
+        if (n <= 0) {
+            return -1;
+        }
         envoyes += (size_t)n;
     }
     return 0;
@@ -44,32 +46,45 @@ static int recevoir_ligne(socket_t sock, char *buffer, size_t taille) {
     while (i + 1 < taille) {
         char caractere;
         int n = recv(sock, &caractere, 1, 0);
-        if (n <= 0) return -1;
-        if (caractere == '\n') break;
-        if (caractere != '\r') buffer[i++] = caractere;
+        if (n <= 0) {
+            return -1;
+        }
+        if (caractere == '\n') {
+            break;
+        }
+        if (caractere != '\r') {
+            buffer[i++] = caractere;
+        }
     }
     buffer[i] = '\0';
     return 0;
 }
 
 static void initialiser_grille(char grille[TAILLE][TAILLE]) {
-    for (int i = 0; i < TAILLE; i++)
-        for (int j = 0; j < TAILLE; j++)
+    int i, j;
+    for (i = 0; i < TAILLE; i++) {
+        for (j = 0; j < TAILLE; j++) {
             grille[i][j] = '.';
+        }
+    }
 }
 
 static int placement_possible(char grille[TAILLE][TAILLE], int ligne,
                               int colonne, int longueur, int horizontal) {
-    for (int k = 0; k < longueur; k++) {
+    int k;
+    for (k = 0; k < longueur; k++) {
         int l = ligne + (horizontal ? 0 : k);
         int c = colonne + (horizontal ? k : 0);
-        if (l >= TAILLE || c >= TAILLE || grille[l][c] != '.') return 0;
+        if (l >= TAILLE || c >= TAILLE || grille[l][c] != '.') {
+            return 0;
+        }
     }
     return 1;
 }
 
 static void placer_bateaux_aleatoirement(char grille[TAILLE][TAILLE]) {
-    for (int b = 0; b < NB_BATEAUX; b++) {
+    int b, k;
+    for (b = 0; b < NB_BATEAUX; b++) {
         int longueur = longueurs_bateaux[b];
         int place = 0;
         while (!place) {
@@ -77,7 +92,7 @@ static void placer_bateaux_aleatoirement(char grille[TAILLE][TAILLE]) {
             int ligne = rand() % TAILLE;
             int colonne = rand() % TAILLE;
             if (placement_possible(grille, ligne, colonne, longueur, horizontal)) {
-                for (int k = 0; k < longueur; k++) {
+                for (k = 0; k < longueur; k++) {
                     int l = ligne + (horizontal ? 0 : k);
                     int c = colonne + (horizontal ? k : 0);
                     grille[l][c] = 'B';
@@ -89,11 +104,14 @@ static void placer_bateaux_aleatoirement(char grille[TAILLE][TAILLE]) {
 }
 
 static void afficher_grille(const char *titre, char grille[TAILLE][TAILLE]) {
+    int i, j;
     printf("\n=== %s ===\n", titre);
     printf("    1 2 3 4 5 6 7 8 9 10\n");
-    for (int i = 0; i < TAILLE; i++) {
+    for (i = 0; i < TAILLE; i++) {
         printf(" %c  ", (char)('A' + i));
-        for (int j = 0; j < TAILLE; j++) printf("%c ", grille[i][j]);
+        for (j = 0; j < TAILLE; j++) {
+            printf("%c ", grille[i][j]);
+        }
         printf("\n");
     }
     printf("==============================\n");
@@ -106,13 +124,21 @@ static void afficher_deux_grilles(char bateaux[TAILLE][TAILLE],
 }
 
 static int parser_case(const char *saisie, int *ligne, int *colonne) {
-    if (!saisie || !saisie[0]) return -1;
+    if (!saisie || !saisie[0]) {
+        return -1;
+    }
     char l = saisie[0];
-    if (l >= 'a' && l <= 'j') l = (char)(l - 'a' + 'A');
-    if (l < 'A' || l > 'J') return -1;
+    if (l >= 'a' && l <= 'j') {
+        l = (char)(l - 'a' + 'A');
+    }
+    if (l < 'A' || l > 'J') {
+        return -1;
+    }
     char *fin = NULL;
     long c = strtol(saisie + 1, &fin, 10);
-    if (saisie[1] == '\0' || *fin != '\0' || c < 1 || c > 10) return -1;
+    if (saisie[1] == '\0' || *fin != '\0' || c < 1 || c > 10) {
+        return -1;
+    }
     *ligne = l - 'A';
     *colonne = (int)c - 1;
     return 0;
@@ -123,27 +149,41 @@ static const char *appliquer_tir(char grille[TAILLE][TAILLE], int ligne, int col
         grille[ligne][colonne] = 'X';
         return "HIT";
     }
-    if (grille[ligne][colonne] == '.') grille[ligne][colonne] = 'o';
+    if (grille[ligne][colonne] == '.') {
+        grille[ligne][colonne] = 'o';
+    }
     return "MISS";
 }
 
 static int flotte_detruite(char grille[TAILLE][TAILLE]) {
-    for (int i = 0; i < TAILLE; i++)
-        for (int j = 0; j < TAILLE; j++)
-            if (grille[i][j] == 'B') return 0;
+    int i, j;
+    for (i = 0; i < TAILLE; i++) {
+        for (j = 0; j < TAILLE; j++) {
+            if (grille[i][j] == 'B') {
+                return 0;
+            }
+        }
+    }
     return 1;
 }
 
 static int choisir_tir(char grille_tirs[TAILLE][TAILLE], int *ligne, int *colonne) {
     int disponibles = 0;
-    for (int i = 0; i < TAILLE; i++)
-        for (int j = 0; j < TAILLE; j++)
-            if (grille_tirs[i][j] == '.') disponibles++;
-    if (disponibles == 0) return -1;
+    int i, j;
+    for (i = 0; i < TAILLE; i++) {
+        for (j = 0; j < TAILLE; j++) {
+            if (grille_tirs[i][j] == '.') {
+                disponibles++;
+            }
+        }
+    }
+    if (disponibles == 0) {
+        return -1;
+    }
 
     int choix = rand() % disponibles;
-    for (int i = 0; i < TAILLE; i++) {
-        for (int j = 0; j < TAILLE; j++) {
+    for (i = 0; i < TAILLE; i++) {
+        for (j = 0; j < TAILLE; j++) {
             if (grille_tirs[i][j] == '.') {
                 if (choix == 0) {
                     *ligne = i;
@@ -167,6 +207,7 @@ int main(void) {
 #endif
 
     srand((unsigned int)time(NULL));
+
     socket_t socket_serveur = socket(AF_INET, SOCK_STREAM, 0);
     if (socket_serveur == INVALID_SOCKET) {
         perror("socket");
@@ -194,6 +235,7 @@ int main(void) {
 #endif
         return EXIT_FAILURE;
     }
+
     if (listen(socket_serveur, 5) == SOCKET_ERROR) {
         perror("listen");
         CLOSE_SOCKET(socket_serveur);
@@ -248,18 +290,19 @@ int main(void) {
                 break;
             }
 
-            char case_client[8], resultat_serveur[8];
-            if (sscanf(message, "SHOT|%7[^|]|%7s", case_client, resultat_serveur) != 2) {
+            char case_client[8];
+            char resultat_serveur[8];
+            if (sscanf(message, "continue %7s %7s", case_client, resultat_serveur) != 2) {
                 printf("[Serveur V1] Message client invalide : %s\n", message);
                 break;
             }
 
             if (tir_serveur_en_attente) {
-                if (strcmp(resultat_serveur, "HIT") == 0)
+                if (strcmp(resultat_serveur, "HIT") == 0) {
                     grille_tirs[derniere_ligne_serveur][derniere_colonne_serveur] = 'X';
-                else if (strcmp(resultat_serveur, "MISS") == 0)
+                } else if (strcmp(resultat_serveur, "MISS") == 0) {
                     grille_tirs[derniere_ligne_serveur][derniere_colonne_serveur] = 'o';
-                else {
+                } else {
                     printf("[Serveur V1] Résultat du tir serveur invalide : %s\n", resultat_serveur);
                     break;
                 }
@@ -304,7 +347,7 @@ int main(void) {
                      'A' + ligne_serveur, colonne_serveur + 1);
 
             char reponse[BUF_SIZE];
-            snprintf(reponse, sizeof(reponse), "CONTINUE|%s|%s\n",
+            snprintf(reponse, sizeof(reponse), "continue %s %s\n",
                      case_serveur, resultat_tir_client);
             if (envoyer_ligne(socket_client, reponse) != 0) {
                 printf("[Serveur V1] Erreur d'envoi au client.\n");

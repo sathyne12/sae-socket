@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+// sous windows
 #ifdef _WIN32
     #define WIN32_LEAN_AND_MEAN
     #include <winsock2.h>
@@ -9,6 +10,7 @@
     typedef SOCKET socket_t;
     typedef int socket_len_t;
     #define CLOSE_SOCKET(s) closesocket(s)
+// sous linux
 #else
     #include <unistd.h>
     #include <arpa/inet.h>
@@ -27,7 +29,7 @@
 #define MAX_HISTORIQUE 512
 #define EVENT_SIZE (BUF_SIZE + 24)
 
-/* Envoie toute la ligne, même si send() n'en transmet qu'une partie. */
+// envoie tout le message sur le socket
 static int envoyer_ligne(socket_t sock, const char *message) {
     size_t longueur = strlen(message);
     size_t envoyes = 0;
@@ -39,7 +41,7 @@ static int envoyer_ligne(socket_t sock, const char *message) {
     return 0;
 }
 
-/* Reçoit une ligne terminée par '\n'. */
+// lit un message caractère par caractère jusqu'à un retour à la ligne
 static int recevoir_ligne(socket_t sock, char *buffer, size_t taille) {
     size_t i = 0;
     while (i + 1 < taille) {
@@ -53,7 +55,7 @@ static int recevoir_ligne(socket_t sock, char *buffer, size_t taille) {
     return 0;
 }
 
-/* Ferme et retire un spectateur du tableau. */
+// ferme le socket d'un spectateur et le retire du tableau
 static void retirer_spectateur(socket_t spectateurs[], int *nb, int indice) {
     CLOSE_SOCKET(spectateurs[indice]);
     for (int i = indice; i < *nb - 1; i++)
@@ -61,18 +63,20 @@ static void retirer_spectateur(socket_t spectateurs[], int *nb, int indice) {
     (*nb)--;
 }
 
-/* Conserve l'événement et le diffuse à tous les spectateurs connectés. */
+// enregistre l'évènement dans l'historique et l'envoie à tous les spectateurs
 static void diffuser_evenement(socket_t spectateurs[], int *nb_spectateurs,
                                char historique[][EVENT_SIZE], int *nb_evenements,
                                const char *role, const char *message) {
     char evenement[EVENT_SIZE];
     snprintf(evenement, sizeof(evenement), "EVT %s %s\n", role, message);
 
+    // sauvegarde l'événement pour les spectateurs qui rejoindront plus tard
     if (*nb_evenements < MAX_HISTORIQUE) {
         snprintf(historique[*nb_evenements], EVENT_SIZE, "%s", evenement);
         (*nb_evenements)++;
     }
 
+    // envoie l'événement à chaque spectateur connecté
     for (int i = 0; i < *nb_spectateurs; ) {
         if (envoyer_ligne(spectateurs[i], evenement) != 0) {
             printf("[Serveur V3] Un spectateur s'est déconnecté.\n");
@@ -84,6 +88,7 @@ static void diffuser_evenement(socket_t spectateurs[], int *nb_spectateurs,
 }
 
 int main(void) {
+// initialise winsock
 #ifdef _WIN32
     WSADATA wsa;
     if (WSAStartup(MAKEWORD(2, 2), &wsa) != 0) {
@@ -91,7 +96,7 @@ int main(void) {
         return EXIT_FAILURE;
     }
 #endif
-
+    // créé le socket d'écoute du serveur (TCP)
     socket_t socket_serveur = socket(AF_INET, SOCK_STREAM, 0);
     if (socket_serveur == INVALID_SOCKET) {
         perror("socket");
@@ -101,16 +106,19 @@ int main(void) {
         return EXIT_FAILURE;
     }
 
+    // permet de réutiliser le port immédiatement après la fermeture du serveur
     int option = 1;
     setsockopt(socket_serveur, SOL_SOCKET, SO_REUSEADDR,
                (const char *)&option, (int)sizeof(option));
 
+    // configure l'adresse locale et le port d'écoute
     struct sockaddr_in adresse;
     memset(&adresse, 0, sizeof(adresse));
     adresse.sin_family = AF_INET;
     adresse.sin_addr.s_addr = htonl(INADDR_ANY);
     adresse.sin_port = htons(PORT);
 
+    // associe le socket à l'adresse et au port configurés
     if (bind(socket_serveur, (struct sockaddr *)&adresse, sizeof(adresse)) == SOCKET_ERROR) {
         perror("bind");
         CLOSE_SOCKET(socket_serveur);
@@ -119,6 +127,7 @@ int main(void) {
 #endif
         return EXIT_FAILURE;
     }
+    // met le socket en mode écoute avec une file d'attente de 10 connexions maximales
     if (listen(socket_serveur, 10) == SOCKET_ERROR) {
         perror("listen");
         CLOSE_SOCKET(socket_serveur);
@@ -130,12 +139,12 @@ int main(void) {
 
     printf("[Serveur V3] En écoute sur le port %d...\n", PORT);
 
-    /* Le serveur peut organiser plusieurs parties successives. */
+    // boucle principale du serveur qui attend les parties en continu
     while (1) {
         struct sockaddr_in addr_client;
         socket_len_t len_client = (socket_len_t)sizeof(addr_client);
 
-        /* Les deux premières connexions deviennent les joueurs. */
+        // accepte le client 1 et lui attribue le rôle J1
         socket_t socket_j1 = accept(socket_serveur, (struct sockaddr *)&addr_client, &len_client);
         if (socket_j1 == INVALID_SOCKET) {
             perror("accept J1");
@@ -147,6 +156,7 @@ int main(void) {
             continue;
         }
 
+        // accepte le client 2 et lui attribue le rôle J2
         len_client = (socket_len_t)sizeof(addr_client);
         socket_t socket_j2 = accept(socket_serveur, (struct sockaddr *)&addr_client, &len_client);
         if (socket_j2 == INVALID_SOCKET) {
@@ -161,6 +171,7 @@ int main(void) {
             continue;
         }
 
+        // envoie le signal "start" aux deux joueurs pour lancer la partie
         if (envoyer_ligne(socket_j1, "start\n") != 0 ||
             envoyer_ligne(socket_j2, "start\n") != 0) {
             printf("[Serveur V3] Impossible de démarrer la partie.\n");
@@ -170,16 +181,18 @@ int main(void) {
         }
         printf("[Serveur V3] Partie commencée. Les connexions suivantes seront spectatrices.\n");
 
+        // initialise les structures de suivi des spectateurs et de la partie
         socket_t spectateurs[MAX_SPECTATEURS];
         int nb_spectateurs = 0;
         char historique[MAX_HISTORIQUE][EVENT_SIZE];
         int nb_evenements = 0;
         char message[BUF_SIZE];
-        int tour_j1 = 1; /* J1 commence, puis J2, comme en V2. */
+        int tour_j1 = 1;
         int partie_terminee = 0;
 
-        /* Surveillance simultanée des nouveaux clients et du joueur attendu. */
+        // boucle d'arbitrage avec select pour gérer joueurs et spectateurs en parallèle
         while (!partie_terminee) {
+            // prépare l'ensemble des sockets à surveiller
             fd_set ensemble;
             FD_ZERO(&ensemble);
             FD_SET(socket_serveur, &ensemble);
@@ -187,6 +200,7 @@ int main(void) {
             for (int i = 0; i < nb_spectateurs; i++)
                 FD_SET(spectateurs[i], &ensemble);
 
+// attend une activité sur l'un des sockets surveillés
 #ifdef _WIN32
             int resultat_select = select(0, &ensemble, NULL, NULL, NULL);
 #else
@@ -202,7 +216,7 @@ int main(void) {
                 break;
             }
 
-            /* Une nouvelle connexion devient un spectateur. */
+            // gère l'activité d'un nouveau client et lui attribue le rôle SPECTATEUR
             if (FD_ISSET(socket_serveur, &ensemble)) {
                 len_client = (socket_len_t)sizeof(addr_client);
                 socket_t nouveau = accept(socket_serveur,
@@ -218,7 +232,7 @@ int main(void) {
                     } else {
                         spectateurs[nb_spectateurs++] = nouveau;
                         printf("[Serveur V3] Nouveau spectateur connecté (%d).\n", nb_spectateurs);
-                        /* Le nouveau spectateur reçoit les événements déjà passés. */
+                        // envoie l'historique des coups déjà joués au nouveau spectateur
                         int ok = 1;
                         for (int h = 0; h < nb_evenements; h++) {
                             if (envoyer_ligne(nouveau, historique[h]) != 0) {
@@ -232,7 +246,7 @@ int main(void) {
                 }
             }
 
-            /* Détecte les spectateurs qui ferment leur connexion ou envoient des données. */
+            // vérifie si un spectateur s'est déconnecté ou a envoyé des données
             for (int i = 0; i < nb_spectateurs; ) {
                 if (FD_ISSET(spectateurs[i], &ensemble)) {
                     char caractere;
@@ -241,7 +255,7 @@ int main(void) {
                         printf("[Serveur V3] Spectateur déconnecté.\n");
                         retirer_spectateur(spectateurs, &nb_spectateurs, i);
                     } else {
-                        /* Un spectateur ne doit pas envoyer de coup : donnée ignorée. */
+                        // ignore tout message envoyé par un spectateur
                         i++;
                     }
                 } else {
@@ -249,14 +263,15 @@ int main(void) {
                 }
             }
 
-            /* Traite uniquement le joueur dont c'est le tour. */
+            // traite le coup du joueur dont c'est le tour
             socket_t socket_actif = tour_j1 ? socket_j1 : socket_j2;
             if (FD_ISSET(socket_actif, &ensemble)) {
+                // reçoit le message du joueur actif et vérifie s'il est toujours connecté
                 if (recevoir_ligne(socket_actif, message, sizeof(message)) != 0) {
                     printf("[Serveur V3] %s déconnecté. Fin de partie.\n", tour_j1 ? "J1" : "J2");
                     break;
                 }
-
+                // vérifie si un joueur annonce la victoire de son adversaire
                 if (tour_j1 && strcmp(message, "2wins") == 0) {
                     envoyer_ligne(socket_j2, "2wins\n");
                     diffuser_evenement(spectateurs, &nb_spectateurs, historique,
@@ -270,6 +285,7 @@ int main(void) {
                     printf("[Serveur V3] Joueur 1 gagne !\n");
                     partie_terminee = 1;
                 } else {
+                    // relaie le coup à l'adversaire et le diffuse aux spectateurs
                     char relais[BUF_SIZE + 2];
                     snprintf(relais, sizeof(relais), "%s\n", message);
                     socket_t socket_adverse = tour_j1 ? socket_j2 : socket_j1;
@@ -286,6 +302,7 @@ int main(void) {
             }
         }
 
+        // ferme les sockets des deux joueurs et de tous les spectateurs
         CLOSE_SOCKET(socket_j1);
         CLOSE_SOCKET(socket_j2);
         for (int i = 0; i < nb_spectateurs; i++)
@@ -293,6 +310,7 @@ int main(void) {
         printf("[Serveur V3] Partie terminée. Connexions fermées.\n");
     }
 
+    // ferme le socket serveur
     CLOSE_SOCKET(socket_serveur);
 #ifdef _WIN32
     WSACleanup();
